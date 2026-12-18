@@ -60,4 +60,4 @@
 
 ## 4. Deliberately left out
 
-An LLM loop or chat UI (the brief gives no marks for either), a database or ORM, notifications (the brief says actions send nothing), authentication, deployment, and a demo video.
+An LLM loop or chat UI (the brief gives no marks for either; the page at `/` is only a static form over the same endpoints, with no logic of its own), a database or ORM, notifications (the brief says actions send nothing), authentication, deployment, and a demo video.

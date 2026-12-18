@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alcovia assistant tools</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f7f7f5; --card: #ffffff; --line: #e5e5e3; --active: #eeeeea;
+    --text: #18181b; --text-2: #52525b; --muted: #71717a;
+    --ok: #166534; --ok-bg: #f0fdf4; --err: #991b1b; --err-bg: #fef2f2;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 var(--sans); }
+  a { color: var(--text-2); }
+  a:hover { color: var(--text); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  code, pre, .mono { font-family: var(--mono); }
+
+  header { background: var(--card); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1040px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 18px; }
+  .bar .title { font-weight: 600; margin-right: auto; }
+  .bar a { text-decoration: none; }
+  .link-button { background: none; border: 0; padding: 0; color: var(--text-2); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .link-button:hover { color: var(--text); }
+  .outline { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; color: var(--text-2); }
+  .outline:hover { color: var(--text); border-color: #d4d4d2; }
+  .confirm { color: var(--text-2); display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 24px 48px; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); padding: 20px 16px 40px; } .bar { padding: 12px 16px; gap: 12px; flex-wrap: wrap; } }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  nav.card { padding: 8px; }
+  .group { color: var(--muted); font-size: 12px; padding: 10px 10px 4px; }
+  .tool { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+  .tool:hover { background: #f4f4f2; }
+  .tool[aria-current="true"] { background: var(--active); }
+  .tool .name { font-family: var(--mono); font-size: 13px; display: block; }
+  .tool .sub { color: var(--muted); font-size: 12px; }
+
+  section.card { padding: 22px 24px; min-width: 0; }
+  h1 { font: 600 17px var(--mono); margin: 0 0 4px; }
+  .summary { color: var(--text-2); margin: 0 0 8px; }
+  details { color: var(--text-2); margin-bottom: 20px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details p { white-space: pre-wrap; margin: 8px 0 0; padding: 10px 12px; background: var(--page); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+
+  .label { font-size: 12px; color: var(--muted); margin: 18px 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 10px; }
+  @media (max-width: 760px) { .row { grid-template-columns: minmax(0, 1fr) 120px; } }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-family: var(--mono); font-size: 13px; margin-bottom: 4px; }
+  .field .req { color: var(--muted); font-family: var(--sans); font-size: 12px; margin-left: 6px; }
+  .field .desc { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  input, select, textarea { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--text); outline-offset: 0; border-color: var(--text); }
+  textarea { font-family: var(--mono); font-size: 13px; min-height: 84px; resize: vertical; }
+  textarea.raw { min-height: 180px; }
+  .none { color: var(--muted); font-size: 13px; }
+  .hidden { display: none !important; }
+
+  .actions { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
+  .run { background: var(--text); color: #ffffff; border: 0; border-radius: 6px; padding: 8px 18px; cursor: pointer; font-weight: 500; }
+  .run:disabled { opacity: 0.6; cursor: default; }
+  .keys { color: var(--muted); font-size: 12px; }
+
+  .response { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 18px; }
+  .status { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-2); margin-bottom: 10px; }
+  .status .copy { margin-left: auto; }
+  .pill { font: 12px var(--mono); padding: 1px 8px; border-radius: 6px; border: 1px solid transparent; }
+  .pill.ok { color: var(--ok); background: var(--ok-bg); border-color: #dcfce7; }
+  .pill.err { color: var(--err); background: var(--err-bg); border-color: #fee2e2; }
+  pre { margin: 0; background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 12.5px; overflow: auto; max-height: 460px; white-space: pre; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <span class="title">Alcovia assistant tools</span>
+    <a href="/docs">API docs</a>
+    <a href="https://github.com/kkkr1484/alcovia-sde-intern-take-home-01">GitHub</a>
+    <button type="button" class="outline" id="reset">Reset data</button>
+    <span class="confirm hidden" id="reset-confirm">Reset?
+      <button type="button" class="link-button" id="reset-yes">Yes</button>
+      <button type="button" class="link-button" id="reset-no">Cancel</button>
+    </span>
+  </div>
+</header>
+
+<main>
+  <nav class="card" id="tool-list" aria-label="Tools"><div class="group">Loading tools…</div></nav>
+
+  <section class="card" id="panel">
+    <h1 id="tool-name"></h1>
+    <p class="summary" id="tool-summary"></p>
+    <details><summary>Full tool description</summary><p id="tool-description"></p></details>
+
+    <div id="form-area">
+      <div class="label"><span>Caller</span></div>
+      <div class="row">
+        <input id="caller-id" class="mono" placeholder="caller_id, e.g. P001" autocomplete="off" spellcheck="false">
+        <select id="role"><option>teen</option><option>parent</option><option>coach</option></select>
+      </div>
+      <div class="hint">Teens ST001–ST015, parents P001–P015, coaches C01–C03. "Now" is fixed at 21 Dec 2026, 10:00 IST.</div>
+
+      <div class="label"><span>Arguments</span><button type="button" class="link-button" id="fill">Fill example</button></div>
+      <div id="fields"></div>
+    </div>
+
+    <div id="raw-area" class="hidden">
+      <div class="label"><span>Request body (sent as-is, so invalid JSON is allowed)</span></div>
+      <textarea id="raw" class="raw" spellcheck="false"></textarea>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="run" id="run">Run</button>
+      <button type="button" class="link-button" id="clear">Clear</button>
+      <button type="button" class="link-button" id="raw-toggle">Raw JSON</button>
+      <span class="keys">Ctrl/Cmd + Enter</span>
+    </div>
+
+    <div class="response">
+      <div class="status hidden" id="status"></div>
+      <pre id="output" class="hidden"></pre>
+      <div class="none" id="empty">Run a tool to inspect its response envelope.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const ACTIONS = new Set(["reschedule_session", "escalate_to_coach", "log_feedback"]);
+  const SUBTITLES = {
+    list_students: "Students you can see",
+    get_roadmap: "Goals and milestones",
+    list_sessions: "Upcoming or past sessions",
+    get_progress: "Progress notes by date",
+    search_faqs: "Programme FAQ search",
+    reschedule_session: "Move a session",
+    escalate_to_coach: "Create a coach task",
+    log_feedback: "Record feedback",
+  };
+  // The requests from data/sample_calls.json (synthetic ids, no contact details or internal notes).
+  const EXAMPLES = {
+    list_students: { caller_id: "P001", role: "parent", args: {} },
+    get_roadmap: { caller_id: "ST001", role: "teen", args: { student_id: "ST001" } },
+    list_sessions: { caller_id: "ST001", role: "teen", args: { student_id: "ST001", status: "upcoming" } },
+    get_progress: { caller_id: "P012", role: "parent", args: { student_id: "ST012", from: "2026-11-01", to: "2026-12-21" } },
+    search_faqs: { caller_id: "ST004", role: "teen", args: { query: "how long is a mentor session" } },
+    reschedule_session: { caller_id: "P014", role: "parent", args: { session_id: "S005", new_datetime: "2026-12-28T17:30:00+05:30" } },
+    escalate_to_coach: { caller_id: "P009", role: "parent", args: { student_id: "ST009", reason: "mentor_change",
+      summary: "Parent asked to change Vivaan's mentor because the current session timings clash with his football practice. They prefer weekday evenings after 6 PM." } },
+    log_feedback: { caller_id: "ST010", role: "teen", args: { student_id: "ST010", text: "The last workshop was too fast. I could not finish the exercise." } },
+  };
+  const STATUS_TEXT = { 200: "OK", 400: "Bad Request", 404: "Not Found", 405: "Method Not Allowed", 422: "Unprocessable Entity", 500: "Internal Server Error" };
+
+  const $ = (id) => document.getElementById(id);
+  let tools = [];
+  let current = null;
+  let rawMode = false;
+
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    for (const child of children) node.append(child);
+    return node;
+  }
+
+  // --- tool list ---------------------------------------------------------------------------------
+  async function loadTools() {
+    try {
+      const response = await fetch("/tools");
+      tools = (await response.json()).tools;
+    } catch (error) {
+      $("tool-list").replaceChildren(el("div", { className: "group", textContent: "Could not load GET /tools." }));
+      return;
+    }
+    const list = $("tool-list");
+    list.replaceChildren();
+    for (const [label, isAction] of [["Read", false], ["Actions", true]]) {
+      list.append(el("div", { className: "group", textContent: label }));
+      for (const tool of tools.filter((t) => ACTIONS.has(t.name) === isAction)) {
+        const button = el("button", { type: "button", className: "tool" },
+          el("span", { className: "name", textContent: tool.name }),
+          el("span", { className: "sub", textContent: SUBTITLES[tool.name] || "" }));
+        button.dataset.name = tool.name;
+        button.addEventListener("click", () => select(tool.name, true));
+        list.append(button);
+      }
+    }
+    const fromHash = decodeURIComponent(location.hash.slice(1));
+    select(tools.some((t) => t.name === fromHash) ? fromHash : tools[0].name, true);
+  }
+
+  function select(name, withExample) {
+    current = tools.find((t) => t.name === name);
+    history.replaceState(null, "", "#" + name);
+    for (const button of document.querySelectorAll(".tool")) {
+      button.setAttribute("aria-current", String(button.dataset.name === name));
+    }
+    $("tool-name").textContent = current.name;
+    $("tool-summary").textContent = current.description.split(/(?<=\.)\s/)[0];
+    $("tool-description").textContent = current.description;
+    buildFields(current.input_schema);
+    if (withExample) fillExample();
+    if (rawMode) $("raw").value = JSON.stringify(requestBody(), null, 2);
+    clearResponse();
+  }
+
+  // --- arguments form, generated from the tool's JSON schema -------------------------------------
+  function resolve(prop) {
+    const base = prop.anyOf ? prop.anyOf.find((option) => option.type !== "null") || {} : prop;
+    return { ...base, description: prop.description || base.description };
+  }
+
+  function buildFields(schema) {
+    const container = $("fields");
+    container.replaceChildren();
+    const properties = schema.properties || {};
+    const required = new Set(schema.required || []);
+    if (!Object.keys(properties).length) {
+      container.append(el("div", { className: "none", textContent: "This tool takes no arguments." }));
+      return;
+    }
+    for (const [name, raw] of Object.entries(properties)) {
+      const prop = resolve(raw);
+      let input;
+      if (prop.enum) {
+        input = el("select");
+        if (!required.has(name)) input.append(el("option", { value: "", textContent: "(omit)" }));
+        for (const value of prop.enum) input.append(el("option", { value, textContent: value }));
+      } else if (prop.type === "boolean") {
+        input = el("select");
+        for (const [value, text] of [["", "(omit)"], ["true", "true"], ["false", "false"]]) input.append(el("option", { value, textContent: text }));
+      } else if (prop.type === "integer" || prop.type === "number") {
+        input = el("input", { type: "number" });
+      } else if ((prop.maxLength || 0) > 300) {
+        input = el("textarea");
+      } else {
+        input = el("input", { type: "text", autocomplete: "off", spellcheck: false });
+      }
+      input.id = "arg-" + name;
+      input.dataset.arg = name;
+      input.dataset.kind = prop.type === "boolean" ? "boolean" : (prop.type === "integer" || prop.type === "number") ? "number" : "string";
+      const label = el("label", { htmlFor: input.id, textContent: name });
+      if (required.has(name)) label.append(el("span", { className: "req", textContent: "required" }));
+      const field = el("div", { className: "field" }, label, input);
+      if (prop.description) field.append(el("div", { className: "desc", textContent: prop.description }));
+      container.append(field);
+    }
+  }
+
+  function collectArgs() {
+    const args = {};
+    for (const input of document.querySelectorAll("[data-arg]")) {
+      if (input.value === "") continue;
+      const kind = input.dataset.kind;
+      args[input.dataset.arg] = kind === "number" ? Number(input.value) : kind === "boolean" ? input.value === "true" : input.value;
+    }
+    return args;
+  }
+
+  function requestBody() {
+    return { caller_id: $("caller-id").value, role: $("role").value, args: collectArgs() };
+  }
+
+  function applyBody(body) {
+    if (typeof body.caller_id === "string") $("caller-id").value = body.caller_id;
+    if (["teen", "parent", "coach"].includes(body.role)) $("role").value = body.role;
+    for (const input of document.querySelectorAll("[data-arg]")) {
+      const value = body.args ? body.args[input.dataset.arg] : undefined;
+      input.value = value === undefined || value === null ? "" : String(value);
+    }
+  }
+
+  function fillExample() {
+    const example = EXAMPLES[current.name];
+    if (!example) return;
+    applyBody(example);
+    if (rawMode) $("raw").value = JSON.stringify(example, null, 2);
+  }
+
+  function setRawMode(on) {
+    if (on) {
+      $("raw").value = JSON.stringify(requestBody(), null, 2);
+    } else {
+      try { applyBody(JSON.parse($("raw").value)); } catch (error) { /* keep the form as it was */ }
+    }
+    rawMode = on;
+    $("raw-area").classList.toggle("hidden", !on);
+    $("form-area").classList.toggle("hidden", on);
+    $("raw-toggle").textContent = on ? "Form" : "Raw JSON";
+  }
+
+  // --- running and showing the response ----------------------------------------------------------
+  function clearResponse() {
+    $("status").classList.add("hidden");
+    $("output").classList.add("hidden");
+    $("empty").classList.remove("hidden");
+  }
+
+  function showResponse(status, millis, text) {
+    let body = null;
+    try { body = JSON.parse(text); } catch (error) { /* not JSON: shown as text */ }
+    const pill = body && typeof body.ok === "boolean"
+      ? el("span", { className: "pill " + (body.ok ? "ok" : "err"), textContent: body.ok ? "ok" : (body.error && body.error.code) || "error" })
+      : "";
+    const copy = el("button", { type: "button", className: "link-button copy", textContent: "Copy" });
+    const pretty = body === null ? text : JSON.stringify(body, null, 2);
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(pretty); copy.textContent = "Copied"; }
+      catch (error) { copy.textContent = "Copy failed"; }
+      setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    });
+    $("status").replaceChildren(
+      el("span", { className: "mono", textContent: status ? `${status} ${STATUS_TEXT[status] || ""}`.trim() : "Network error" }),
+      el("span", { textContent: `${millis} ms` }), pill, copy);
+    $("output").textContent = pretty;
+    $("status").classList.remove("hidden");
+    $("output").classList.remove("hidden");
+    $("empty").classList.add("hidden");
+  }
+
+  async function send(path, body) {
+    const started = performance.now();
+    try {
+      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      const text = await response.text();
+      showResponse(response.status, Math.round(performance.now() - started), text);
+    } catch (error) {
+      showResponse(0, Math.round(performance.now() - started), String(error));
+    }
+  }
+
+  async function run() {
+    if (!current) return;
+    $("run").disabled = true;
+    const body = rawMode ? $("raw").value : JSON.stringify(requestBody());
+    await send("/tools/" + encodeURIComponent(current.name), body);
+    $("run").disabled = false;
+  }
+
+  function showResetConfirm(on) {
+    $("reset").classList.toggle("hidden", on);
+    $("reset-confirm").classList.toggle("hidden", !on);
+  }
+
+  $("run").addEventListener("click", run);
+  $("fill").addEventListener("click", fillExample);
+  $("raw-toggle").addEventListener("click", () => setRawMode(!rawMode));
+  $("clear").addEventListener("click", () => {
+    for (const input of document.querySelectorAll("[data-arg]")) input.value = "";
+    if (rawMode) $("raw").value = JSON.stringify(requestBody(), null, 2);
+    clearResponse();
+  });
+  $("reset").addEventListener("click", () => showResetConfirm(true));
+  $("reset-no").addEventListener("click", () => showResetConfirm(false));
+  $("reset-yes").addEventListener("click", async () => {
+    showResetConfirm(false);
+    await send("/reset", "{}");
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); }
+  });
+
+  loadTools();
+})();
+</script>
+</body>
+</html>

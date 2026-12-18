@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -21,6 +21,8 @@ from app.schemas import DESCRIPTIONS, ToolRequest
 from app.store import Store
 from app.tools import TOOLS
 from app.trace import TraceLog, default_trace_path
+
+EXPLORER_PAGE = Path(__file__).resolve().parent / "static" / "index.html"
 
 
 def ok(data: dict) -> JSONResponse:
@@ -77,6 +79,11 @@ def create_app(store: Store | None = None, trace_path: Path | None = None) -> Fa
     async def on_http_error(_: Request, error: StarletteHTTPException) -> JSONResponse:
         code: ErrorCode = "not_found" if error.status_code == 404 else "invalid_request"
         return fail(code, str(error.detail), status_code=error.status_code)
+
+    @app.get("/", include_in_schema=False)
+    def explorer() -> FileResponse:
+        """A static page for trying the tools by hand. It only calls the endpoints below."""
+        return FileResponse(EXPLORER_PAGE)
 
     @app.get("/tools")
     def list_tools() -> dict:

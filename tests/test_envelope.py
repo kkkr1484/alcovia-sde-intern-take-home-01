@@ -1,5 +1,7 @@
 """Whatever a client sends, the reply keeps the {ok, data} / {ok, error:{code, message}} shape."""
 
+import re
+
 import pytest
 
 from tests.conftest import ALLOWED_CODES, error_code
@@ -56,6 +58,27 @@ def test_unknown_tool_is_404_not_found(client):
 
 def test_unknown_route_is_404_not_found(client):
     assert_error(client.get("/admin"), "not_found", status=404)
+
+
+def test_unknown_post_route_is_404_not_found(client):
+    assert_error(client.post("/does-not-exist", json={}), "not_found", status=404)
+
+
+def test_explorer_page_is_served_at_root(client):
+    response = client.get("/")
+    assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
+    assert "Alcovia assistant tools" in response.text
+
+
+def test_explorer_page_loads_nothing_from_other_sites(client):
+    # Self-contained: no CDN scripts, stylesheets or fonts. The only absolute URL is the GitHub link.
+    page = client.get("/").text
+    assert "<script src" not in page and "<link" not in page and "@import" not in page
+    assert re.findall(r"https?://[^\s\"'<>]+", page) == ["https://github.com/kkkr1484/alcovia-sde-intern-take-home-01"]
+
+
+def test_explorer_page_is_not_in_the_api_schema(client):
+    assert "/" not in client.get("/openapi.json").json()["paths"]
 
 
 def test_wrong_method_is_405_invalid_request(client):

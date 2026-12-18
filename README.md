@@ -12,7 +12,7 @@ pip install -r requirements.txt && python -m uvicorn app.main:app --port 8000
 
 (On Windows PowerShell 5.1, use `;` instead of `&&`.)
 
-`POST /tools/{name}` runs a tool, `GET /tools` lists the 8 tools with descriptions and argument schemas, and `POST /reset` restores the data and empties `actions_log.jsonl`. Tests: `python -m pytest -q`.
+`POST /tools/{name}` runs a tool, `GET /tools` lists the 8 tools with descriptions and argument schemas, and `POST /reset` restores the data and empties `actions_log.jsonl`. `GET /` is a small static page for trying the tools by hand. Tests: `python -m pytest -q`.
 
 ## How a call flows
 
@@ -37,9 +37,9 @@ The full data audit and every assumption are in [DECISIONS.md](DECISIONS.md).
 - **Privacy by construction:** contact details and internal notes (one holds a prompt injection) are never loaded.
 - **No guessing:** unrelated FAQ queries return `[]`, a missing roadmap is `not_found`, and two "Aarav"s are both returned for the model to ask about.
 - **Newest policy wins:** F017 (12 hours' notice, 3 moves a month) replaces F002, F018 replaces F003, and F016's winter break blocks moves. Internal FAQs go to coaches only.
-- **No LLM:** the brief scores the tool layer, so there is no agent loop, UI or database.
+- **No LLM:** the brief scores the tool layer, so there is no agent loop, build step or database. The page at `/` is plain HTML that only calls the endpoints above.
 
-## Tests: 255/255 pass
+## Tests: 259/259 pass
 
 | File | What it covers | Tests |
 |---|---|---:|
@@ -47,7 +47,7 @@ The full data audit and every assumption are in [DECISIONS.md](DECISIONS.md).
 | test_data_quirks | one test per problem found in the data | 17 |
 | test_clock | time zones, date formats | 10 |
 | test_policy | roles, spoofing, siblings, internal FAQs | 26 |
-| test_envelope | malformed requests, 404/405, `GET /tools` | 20 |
+| test_envelope | malformed requests, 404/405, `GET /tools`, the `/` page | 24 |
 | test_read_tools | the 5 read tools on real records | 46 |
 | test_actions | reschedule rules at their boundaries, restart, reset, trace | 59 |
 | test_privacy | 10 callers × every tool, student and session; no leaks | 57 |
