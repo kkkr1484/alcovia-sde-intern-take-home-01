@@ -4,6 +4,11 @@ HTTP status: every tool outcome (ok or refused, including a malformed body) is 2
 an unknown tool name is 404 not_found; other unknown routes keep their HTTP status but use the envelope too.
 """
 
+import threading
+import time
+import uuid
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -11,10 +16,11 @@ from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.errors import ErrorCode, ToolError
-from app.policy import resolve_caller
+from app.policy import ROLES, resolve_caller
 from app.schemas import DESCRIPTIONS, ToolRequest
 from app.store import Store
 from app.tools import TOOLS
+from app.trace import TraceLog, default_trace_path
 
 
 def ok(data: dict) -> JSONResponse:
@@ -54,13 +60,13 @@ def _clean_schema(model: type[BaseModel]) -> dict:
     return strip_titles(model.model_json_schema(by_alias=True))
 
 
-def create_app(store: Store | None = None) -> FastAPI:
+def create_app(store: Store | None = None, trace_path: Path | None = None) -> FastAPI:
     app = FastAPI(title="Alcovia assistant tools")
     app.state.store = store or Store.from_directory()
-
-    @app.exception_handler(ToolError)
-    async def on_tool_error(_: Request, error: ToolError) -> JSONResponse:
-        return fail(error.code, error.message)
+    trace = TraceLog(trace_path or default_trace_path())
+    # One lock around every tool call and /reset: an action's checks, log write and memory update can
+    # never interleave with another request.
+    lock = threading.Lock()
 
     @app.exception_handler(RequestValidationError)
     async def on_bad_body(_: Request, error: RequestValidationError) -> JSONResponse:
@@ -76,20 +82,51 @@ def create_app(store: Store | None = None) -> FastAPI:
     def list_tools() -> dict:
         return {"tools": tool_catalogue()}
 
+    @app.post("/reset")
+    def reset() -> JSONResponse:
+        with lock:
+            app.state.store = app.state.store.reset()
+        return ok({"message": "Original data restored and action log cleared."})
+
     @app.post("/tools/{name}")
     def call_tool(name: str, body: ToolRequest) -> JSONResponse:
-        tool = TOOLS.get(name)
-        if tool is None:
-            return fail("not_found", f"Unknown tool {name!r}. GET /tools lists the available tools.", 404)
-
-        caller = resolve_caller(app.state.store, body.caller_id, body.role)
+        started = time.perf_counter()
+        record = {
+            "request_id": uuid.uuid4().hex[:12],
+            "tool": name if name in TOOLS else "unknown",
+            "role": body.role if body.role in ROLES else "invalid",
+            "student_id": None,
+            "session_id": None,
+        }
         try:
-            args = tool.args.model_validate(body.args)
-        except ValidationError as error:
-            raise ToolError("invalid_request", f"Invalid args: {describe_validation_errors(error.errors())}") from None
-        return ok(tool.run(app.state.store, caller, args))
+            with lock:
+                data = _run_tool(app.state.store, name, body, record)
+            response = ok(data)
+            record.update(ok=True, error=None)
+        except ToolError as error:
+            response = fail(error.code, error.message, status_code=404 if name not in TOOLS else 200)
+            record.update(ok=False, error=error.code)
+        record["latency_ms"] = round((time.perf_counter() - started) * 1000, 2)
+        trace.write(record)
+        response.headers["X-Request-ID"] = record["request_id"]
+        return response
 
     return app
+
+
+def _run_tool(store: Store, name: str, body: ToolRequest, record: dict) -> dict:
+    tool = TOOLS.get(name)
+    if tool is None:
+        raise ToolError("not_found", f"Unknown tool {name!r}. GET /tools lists the available tools.")
+    caller = resolve_caller(store, body.caller_id, body.role)
+    try:
+        args = tool.args.model_validate(body.args)
+    except ValidationError as error:
+        raise ToolError("invalid_request", f"Invalid args: {describe_validation_errors(error.errors())}") from None
+    # Only validated, normalised ids go into the trace.
+    record["student_id"] = getattr(args, "student_id", None)
+    record["session_id"] = getattr(args, "session_id", None)
+    return tool.run(store, caller, args)
 
 
 app = create_app()

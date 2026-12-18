@@ -84,6 +84,7 @@ def test_catalogue_lists_every_tool_with_description_and_schema(client):
     tools = client.get("/tools").json()["tools"]
     assert {t["name"] for t in tools} == {
         "list_students", "get_roadmap", "list_sessions", "get_progress", "search_faqs",
+        "reschedule_session", "escalate_to_coach", "log_feedback",
     }
     for tool in tools:
         assert set(tool) == {"name", "description", "input_schema"}

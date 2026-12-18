@@ -2,6 +2,8 @@
 
 Privacy by construction: phone numbers, emails and mentors' internal notes are dropped here and never
 held in memory, so no later bug can return them. The files in data/ are only read, never written.
+
+Changes made by actions live in actions_log.jsonl and are replayed on top of the data at load time.
 """
 
 import copy
@@ -11,9 +13,10 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
+from app.action_log import PROJECT_ROOT, ActionLog, default_log_path
 from app.clock import load_now, parse_data_date, parse_datetime, to_ist
 
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
 
 
 @dataclass(frozen=True)
@@ -99,15 +102,19 @@ class Store:
     progress: list[ProgressEntry]  # sorted by date
     faqs: list[Faq]  # superseded duplicates removed
     load_notes: list[str]  # what was cleaned up, for logs and DECISIONS.md
+    data_dir: Path
+    log: ActionLog
 
     @classmethod
-    def from_directory(cls, data_dir: Path = DEFAULT_DATA_DIR) -> "Store":
+    def from_directory(cls, data_dir: Path = DEFAULT_DATA_DIR, log_path: Path | None = None) -> "Store":
+        """Load the original data, then replay every logged action on top of it."""
+
         def read(name: str):
             with open(data_dir / name, encoding="utf-8") as handle:
                 return json.load(handle)
 
         notes: list[str] = []
-        return cls(
+        store = cls(
             now=load_now(read("meta.json")),
             students=_load_students(read("students.json"), notes),
             parents=_load_parents(read("parents.json")),
@@ -117,7 +124,32 @@ class Store:
             progress=_load_progress(read("progress_logs.json"), notes),
             faqs=_load_faqs(read("faqs.json"), notes),
             load_notes=notes,
+            data_dir=data_dir,
+            log=ActionLog(log_path or default_log_path()),
         )
+        for entry in store.log.entries:
+            store._apply(entry)
+        return store
+
+    def record(self, entry: dict) -> None:
+        """Persist one successful action, then apply it. Disk first: if the write fails, nothing changed."""
+        self.log.append(entry)
+        self._apply(entry)
+
+    def reset(self) -> "Store":
+        """Clear the action log and return a store with the original data."""
+        self.log.clear()
+        return Store.from_directory(self.data_dir, self.log.path)
+
+    def _apply(self, entry: dict) -> None:
+        """The only place an action changes in-memory data. Tasks and feedback change nothing that is read."""
+        if entry["action"] != "reschedule_session":
+            return
+        moved = entry["result"]["session"]
+        session = self.sessions.get(moved["session_id"])
+        if session is None:
+            raise ValueError(f"Action log refers to unknown session {moved['session_id']!r}")
+        session.start = to_ist(parse_datetime(moved["start"]))
 
 
 def _load_students(rows: list[dict], notes: list[str]) -> dict[str, Student]:

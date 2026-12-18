@@ -73,6 +73,20 @@ def require_student(store: Store, caller: Caller, student_id: str) -> Student:
     return student
 
 
+# Who may use each action (on students they are linked to). Nothing in the brief, the FAQs or the samples
+# stops teens; the sample log_feedback call is made by a teen. A coach escalating to themselves is meaningless.
+ACTION_ROLES: dict[str, frozenset[str]] = {
+    "reschedule_session": frozenset({"teen", "parent", "coach"}),
+    "escalate_to_coach": frozenset({"teen", "parent"}),
+    "log_feedback": frozenset({"teen", "parent", "coach"}),
+}
+
+
+def require_action_allowed(caller: Caller, action: str) -> None:
+    if caller.role not in ACTION_ROLES[action]:
+        raise ToolError("forbidden", f"A {caller.role} cannot use {action}.")
+
+
 def can_see_faq(caller: Caller, faq: Faq) -> bool:
     """'all' FAQs are public; 'internal' ones are for coaches only; anything else is hidden (fail closed)."""
     if faq.audience == "all":

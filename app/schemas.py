@@ -73,6 +73,38 @@ class SearchFaqsArgs(Args):
     )
 
 
+class RescheduleSessionArgs(Args):
+    session_id: Annotated[
+        str,
+        Field(min_length=1, max_length=20, description="Session id from list_sessions, e.g. 'S005'."),
+        AfterValidator(normalize_id),
+    ]
+    new_datetime: str = Field(
+        min_length=1,
+        max_length=40,
+        description="New start time, ISO 8601 with a UTC offset, e.g. '2026-12-28T17:30:00+05:30' (IST).",
+    )
+
+
+class EscalateToCoachArgs(Args):
+    student_id: StudentId
+    reason: str = Field(
+        min_length=1,
+        max_length=50,
+        description="Short category, e.g. mentor_change, schedule_change, wellbeing, academic, billing, complaint, other.",
+    )
+    summary: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="What the coach needs to know and what the user wants, in a few sentences.",
+    )
+
+
+class LogFeedbackArgs(Args):
+    student_id: StudentId
+    text: str = Field(min_length=1, max_length=2000, description="The feedback or complaint, in the user's words.")
+
+
 # --- descriptions ---------------------------------------------------------------------------------
 
 _FORBIDDEN = (
@@ -144,5 +176,44 @@ DESCRIPTIONS: dict[str, str] = {
         "information; never answer policy questions from general knowledge.\n"
         "Errors: needs_clarification: the query had no searchable words (e.g. 'how do I'); ask the user "
         "what they want to know. " + _INVALID
+    ),
+    "reschedule_session": (
+        "Move one scheduled session to a new start time. This really changes the family's calendar: only "
+        "call it after the user has clearly asked for this exact session to move to this exact new time. "
+        "Get the session_id from list_sessions first; never guess it from a weekday alone.\n"
+        "`new_datetime` must be ISO 8601 with a UTC offset; use +05:30 for India time, e.g. "
+        "'2026-12-28T17:30:00+05:30'.\n"
+        "Rules (programme policy): the session must be 'scheduled', and both its current time and the new "
+        "time must be at least 12 hours from now. No sessions from 30 December to 3 January (winter "
+        "break). The new time must not overlap the student's other sessions or the mentor's other "
+        "sessions. Each student can reschedule at most 3 times per calendar month.\n"
+        "Returns {session: {...}} with the new start; list_sessions shows the change straight away.\n"
+        "Errors: invalid_request: the move breaks a rule above (the message says which) or the time is "
+        "not a valid datetime. Tell the user why; you may offer another time, but call again only after "
+        "the user picks one. needs_clarification: the time has no UTC offset, or no time of day; confirm the "
+        "exact time with the user. not_found: no session has this id; call list_sessions. "
+        + _FORBIDDEN
+    ),
+    "escalate_to_coach": (
+        "Create a task for the student's guidance coach, for things the assistant cannot do or should not "
+        "decide alone: changing mentor, a schedule problem the rules do not allow, wellbeing or safety "
+        "concerns, billing questions, complaints that need a person. Teens and parents can use it; coaches "
+        "cannot escalate to themselves. It creates a real task, so call it once per issue, after telling "
+        "the user you are passing it to their coach.\n"
+        "`reason` is a short category such as mentor_change, schedule_change, wellbeing, academic, "
+        "billing, complaint or other. `summary` states what happened and what the user wants, in a few "
+        "sentences, with no guesses added.\n"
+        "Returns {task: {task_id, student_id, coach_id, reason}}. Nothing is sent to the coach immediately; "
+        "do not promise a reply time.\n"
+        "Errors: forbidden: the user cannot escalate for this student, or is a coach. Do not retry. "
+        + _NOT_FOUND_STUDENT + " " + _INVALID
+    ),
+    "log_feedback": (
+        "Record feedback or a complaint about the programme (a workshop, a session, a mentor, the app) "
+        "for one student. Use it when the user wants their opinion recorded. If they also need something "
+        "to change or someone to act, use escalate_to_coach instead or as well.\n"
+        "`text` is the feedback in the user's own words; do not rewrite or soften it.\n"
+        "Returns {feedback: {feedback_id, student_id}}. Call it once per piece of feedback.\n"
+        "Errors: " + _FORBIDDEN + " " + _NOT_FOUND_STUDENT + " " + _INVALID
     ),
 }
