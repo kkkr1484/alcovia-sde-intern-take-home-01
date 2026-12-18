@@ -7,6 +7,19 @@ from app.store import Store
 ALLOWED_CODES = {"forbidden", "not_found", "invalid_request", "needs_clarification"}
 
 
+@pytest.fixture(scope="session", autouse=True)
+def data_folder_is_never_modified():
+    """Snapshot data/ before the whole test run and fail if any test or tool changed a single byte."""
+    from app.store import DEFAULT_DATA_DIR
+
+    def snapshot():
+        return {path.name: path.read_bytes() for path in sorted(DEFAULT_DATA_DIR.iterdir())}
+
+    before = snapshot()
+    yield
+    assert snapshot() == before, "a file in data/ was modified during the test run"
+
+
 @pytest.fixture(autouse=True)
 def isolated_logs(tmp_path, monkeypatch):
     """Every test writes its action log and trace log to a temporary folder, never the real ones."""
