@@ -1,3 +1,5 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+# Starlette's TestClient warns about its httpx backend; it does not affect behaviour.
+filterwarnings = ["ignore:Using .httpx. with .starlette.testclient. is deprecated"]
