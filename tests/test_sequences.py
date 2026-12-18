@@ -26,7 +26,7 @@ def test_messy_session_id_is_normalised(call):
     assert body["data"]["session"]["session_id"] == "S005"
 
 
-def test_full_week_sequence_with_restart_and_reset(client, call, isolated_logs):
+def test_full_week_sequence_with_restart_and_reset(call, isolated_logs):
     log_path = isolated_logs / "actions_log.jsonl"
 
     # 1. Parent moves S005 (ST014, mentor M05) from 29 Dec 16:30 to 28 Dec 17:30.

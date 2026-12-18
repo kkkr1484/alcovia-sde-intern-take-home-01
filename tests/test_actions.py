@@ -204,7 +204,7 @@ def test_refused_feedback_writes_nothing(call, log_path, caller, args, code):
 
 # --- persistence, restart and reset ---------------------------------------------------------------
 
-def test_actions_survive_a_restart(call, log_path):
+def test_actions_survive_a_restart(call):
     move_s005(call, "2026-12-28T17:30:00+05:30")
     call("escalate_to_coach", "P009", "parent", student_id="ST009", reason="mentor_change", summary="Timing clash.")
 
@@ -274,7 +274,7 @@ def test_data_files_are_untouched_by_actions_and_reset(client, call):
 
 # --- trace log ------------------------------------------------------------------------------------
 
-def test_trace_records_metadata_only(client, call, isolated_logs):
+def test_trace_records_metadata_only(call, isolated_logs):
     secret = "My dad shouts at me, call +91-90000-99999"
     call("log_feedback", "ST010", "teen", student_id="ST010", text=secret)
     call("escalate_to_coach", "P009", "parent", student_id="ST009", reason="wellbeing", summary=secret)
