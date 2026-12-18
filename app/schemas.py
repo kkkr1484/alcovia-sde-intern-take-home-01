@@ -115,6 +115,10 @@ _NOT_FOUND_STUDENT = (
     "not_found: no student has this id. Call list_students to get the right id; never guess ids."
 )
 _INVALID = "invalid_request: an argument is missing or malformed; the message says which. Fix it and retry once."
+_UNKNOWN_CALLER = (
+    "forbidden: the signed-in identity (caller_id and role) is not recognised; stop and tell the user you "
+    "cannot access their account."
+)
 
 DESCRIPTIONS: dict[str, str] = {
     "list_students": (
@@ -128,7 +132,7 @@ DESCRIPTIONS: dict[str, str] = {
         "If more than one student matches (two students can share a first name), do not pick one: list "
         "the matches by full name and ask the user which one they mean. An empty list means no student "
         "this user may see matches the name: say so, and do not try other names or ids to find them.\n"
-        "Errors: " + _INVALID
+        "Errors: " + _INVALID + " " + _UNKNOWN_CALLER
     ),
     "get_roadmap": (
         "Get one student's roadmap: their goals, each broken into milestones with a status (done, "
@@ -152,7 +156,9 @@ DESCRIPTIONS: dict[str, str] = {
         "scheduled, completed or cancelled. summary is the note written for the family, or null.\n"
         "The next session is the first upcoming one whose status is 'scheduled'. A cancelled session will "
         "not happen; never present it as the next session. A past session still marked 'scheduled' has "
-        "no recorded outcome; say that instead of assuming it took place.\n"
+        "no recorded outcome; say that instead of assuming it took place. A scheduled session between 30 "
+        "December and 3 January falls in the winter break: tell the user it may need moving and offer to "
+        "help, rather than confirming it.\n"
         "Errors: " + _FORBIDDEN + " " + _NOT_FOUND_STUDENT + " " + _INVALID
     ),
     "get_progress": (
@@ -175,7 +181,7 @@ DESCRIPTIONS: dict[str, str] = {
         "An empty list means the FAQ does not cover the question. Tell the user you do not have that "
         "information; never answer policy questions from general knowledge.\n"
         "Errors: needs_clarification: the query had no searchable words (e.g. 'how do I'); ask the user "
-        "what they want to know. " + _INVALID
+        "what they want to know. " + _INVALID + " " + _UNKNOWN_CALLER
     ),
     "reschedule_session": (
         "Move one scheduled session to a new start time. This really changes the family's calendar: only "
@@ -190,7 +196,7 @@ DESCRIPTIONS: dict[str, str] = {
         "Returns {session: {...}} with the new start; list_sessions shows the change straight away.\n"
         "Errors: invalid_request: the move breaks a rule above (the message says which) or the time is "
         "not a valid datetime. Tell the user why; you may offer another time, but call again only after "
-        "the user picks one. needs_clarification: the time has no UTC offset, or no time of day; confirm the "
+        "the user picks one. If the rules cannot be met, a teen or parent can ask for escalate_to_coach. needs_clarification: the time has no UTC offset, or no time of day; confirm the "
         "exact time with the user. not_found: no session has this id; call list_sessions. "
         + _FORBIDDEN
     ),

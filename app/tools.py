@@ -245,7 +245,7 @@ def _check_reschedule(store: Store, session: Session, new_start: datetime) -> No
         raise ToolError(
             "invalid_request",
             f"Session {session.session_id} starts in less than 12 hours; it can no longer be rescheduled. "
-            "Offer to escalate to the coach instead.",
+            "A teen or parent can ask to escalate to the coach instead.",
         )
     if new_start == session.start:
         raise ToolError("invalid_request", "The new time is the same as the current time.")
@@ -283,7 +283,7 @@ def _check_reschedule(store: Store, session: Session, new_start: datetime) -> No
         raise ToolError(
             "invalid_request",
             f"Student {session.student_id} has already rescheduled {used} times this month (limit "
-            f"{MAX_RESCHEDULES_PER_MONTH}). Offer to escalate to the coach instead.",
+            f"{MAX_RESCHEDULES_PER_MONTH}). A teen or parent can ask to escalate to the coach instead.",
         )
 
 
